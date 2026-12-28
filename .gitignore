@@ -1,0 +1,73 @@
+# --- Сборка CMake / Ninja / vcpkg ---
+out/
+build/
+dist/
+vcpkg_installed/
+CMakeCache.txt
+CMakeFiles/
+CMakeUserPresets.json
+cmake_install.cmake
+compile_commands.json
+Makefile
+*.ninja
+.ninja_deps
+.ninja_log
+
+# --- Бинарники, пакеты и отладочные символы ---
+*.exe
+*.dll
+*.so
+*.dylib
+*.lib
+*.a
+*.obj
+*.o
+*.pdb
+*.ilk
+*.exp
+*.idb
+*.deb
+*.rpm
+*.zip
+*.7z
+*.tar.gz
+
+# --- Visual Studio / IDE ---
+.vs/
+.vscode/
+.idea/
+*.sln
+*.vcxproj*
+*.user
+*.suo
+*.opensdf
+*.sdf
+*.cache
+*.log
+
+# --- Runtime-данные, почта и секреты ---
+data/
+config.json
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.eml
+
+# --- TLS-сертификаты и приватные ключи DKIM ---
+*.pem
+*.key
+*.crt
+*.cer
+*.csr
+*.pfx
+*.p12
+
+# --- Внешние бинарники для упаковки (simple-acme) ---
+packaging/windows/acme/
+
+# --- Системный мусор ОС ---
+Thumbs.db
+Desktop.ini
+.DS_Store

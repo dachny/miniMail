@@ -1,0 +1,12 @@
+{
+  "name": "minimail",
+  "version-string": "0.1.0",
+  "dependencies": [
+    "asio",
+    "openssl",
+    "sqlite3",
+    "cpp-httplib",
+    "nlohmann-json"
+  ],
+  "builtin-baseline": "66627352a6f9913c1e29d5776c1df82d8730e824"
+}
