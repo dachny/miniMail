@@ -44,8 +44,11 @@ Makefile
 *.sdf
 *.cache
 *.log
+*.log.*
+*.bak
+*.old
 
-# --- Runtime-данные, почта и секреты ---
+# --- Runtime-данные, почта и конфиги ---
 data/
 config.json
 *.db
@@ -54,6 +57,13 @@ config.json
 *.sqlite
 *.sqlite3
 *.eml
+
+# --- Секреты Gmail API / OAuth2 ---
+gmail-token.json
+*token*.json
+client_secret_*.json
+credentials*.json
+gmail-sync.ps1
 
 # --- TLS-сертификаты и приватные ключи DKIM ---
 *.pem

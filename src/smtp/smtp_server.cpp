@@ -557,11 +557,12 @@ awaitable<void> SmtpServer::handle_session(tcp::socket plain_socket) {
                                              "B from <" + mail_from + "> to <" + mb->address + "> -> " + saved.filename().string());
                             }
                             if (!mb->forward_to.empty()) {
+                                std::string fwd_data = "Delivered-To: " + mb->address + "\r\n" + message_data;
                                 auto qid = storage_.enqueue_outbound(
-                                    mail_from, mb->forward_to, message_data, mb->srs_enabled, mb->domain);
+                                    mail_from, mb->forward_to, fwd_data, mb->srs_enabled, mb->domain);
                                 storage_.log("SMTP-OUT", "info",
-                                             "Queued forward #" + std::to_string(qid) + " <" + mb->address +
-                                             "> -> <" + mb->forward_to + "> (SRS=" + (mb->srs_enabled ? "ON" : "OFF") + ")");
+                                    "Queued forward #" + std::to_string(qid) + " <" + mb->address +
+                                    "> -> <" + mb->forward_to + "> (SRS=" + (mb->srs_enabled ? "ON" : "OFF") + ")");
                             }
                         } else if (!auth_user.empty()) {
                             auto qid = storage_.enqueue_outbound(

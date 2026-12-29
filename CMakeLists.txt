@@ -38,6 +38,8 @@ target_link_libraries(minimaild PRIVATE
     nlohmann_json::nlohmann_json
 )
 
+target_compile_definitions(minimaild PRIVATE CPPHTTPLIB_OPENSSL_SUPPORT)
+
 if(WIN32)
     target_compile_definitions(minimaild PRIVATE
         _WIN32_WINNT=0x0A00

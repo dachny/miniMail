@@ -1,7 +1,7 @@
 [Setup]
 AppId={{8F6D3C91-4B2A-4D7E-9A1C-5E3B8F2C1A04}
 AppName=MiniMail Server
-AppVersion=1.0.0
+AppVersion=1.1.0
 DefaultDirName={autopf}\MiniMail
 DefaultGroupName=MiniMail Server
 OutputDir=..\..\dist
@@ -18,7 +18,7 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "firewall"; Description: "Открыть порты SMTP (25, 465, 587) и HTTP-01 (80) в Брандмауэре Windows"; Flags: checkedonce
+Name: "firewall"; Description: "Открыть порты SMTP (25, 465, 587), HTTP-01 (80) и веб-админку для LAN в Брандмауэре Windows"; Flags: checkedonce
 Name: "startservice"; Description: "Запустить службу MiniMailServer сразу после установки"; Flags: checkedonce
 Name: "issuecert"; Description: "Выпустить сертификат Let's Encrypt сразу (только если порт 80 уже проброшен на этот ПК)"; Flags: unchecked
 
@@ -51,6 +51,8 @@ Filename: "netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Mini
 Filename: "netsh.exe"; Parameters: "advfirewall firewall add rule name=""MiniMail Inbound SMTP"" dir=in action=allow protocol=TCP localport=25,465,587"; Flags: runhidden; Tasks: firewall
 Filename: "netsh.exe"; Parameters: "advfirewall firewall delete rule name=""ACME HTTP-01 (80)"""; Flags: runhidden; Tasks: firewall
 Filename: "netsh.exe"; Parameters: "advfirewall firewall add rule name=""ACME HTTP-01 (80)"" dir=in action=allow protocol=TCP localport=80"; Flags: runhidden; Tasks: firewall
+Filename: "netsh.exe"; Parameters: "advfirewall firewall delete rule name=""MiniMail WebAdmin (LAN)"""; Flags: runhidden; Tasks: firewall
+Filename: "netsh.exe"; Parameters: "advfirewall firewall add rule name=""MiniMail WebAdmin (LAN)"" dir=in action=allow protocol=TCP localport={code:GetWebPort} remoteip=localsubnet"; Flags: runhidden; Tasks: firewall; Check: IsLanWebBind
 
 ; Запуск службы и (опционально) выпуск Let's Encrypt
 Filename: "sc.exe"; Parameters: "start MiniMailServer"; Flags: runhidden; Tasks: startservice
@@ -61,6 +63,7 @@ Filename: "sc.exe"; Parameters: "stop MiniMailServer"; Flags: runhidden; RunOnce
 Filename: "sc.exe"; Parameters: "delete MiniMailServer"; Flags: runhidden; RunOnceId: "DelMiniMail"
 Filename: "netsh.exe"; Parameters: "advfirewall firewall delete rule name=""MiniMail Inbound SMTP"""; Flags: runhidden; RunOnceId: "DelFwSmtp"
 Filename: "netsh.exe"; Parameters: "advfirewall firewall delete rule name=""ACME HTTP-01 (80)"""; Flags: runhidden; RunOnceId: "DelFwAcme"
+Filename: "netsh.exe"; Parameters: "advfirewall firewall delete rule name=""MiniMail WebAdmin (LAN)"""; Flags: runhidden; RunOnceId: "DelFwWeb"
 Filename: "schtasks.exe"; Parameters: "/Delete /TN ""simple-acme renew (acme-v02.api.letsencrypt.org)"" /F"; Flags: runhidden; RunOnceId: "DelAcmeTask"
 
 [Code]
@@ -75,10 +78,30 @@ begin
     'Параметры будут записаны в C:\ProgramData\MiniMail\config.json (если файл ещё не создан) и в скрипт Let''s Encrypt.');
   ConfigPage.Add('Почтовый хост (hostname):', False);
   ConfigPage.Add('IP веб-админки (127.0.0.1 или LAN IP):', False);
+  ConfigPage.Add('Порт веб-админки:', False);
   ConfigPage.Add('Email для Let''s Encrypt:', False);
-  ConfigPage.Values[0] := 'mail.sibgeo.net';
+  ConfigPage.Values[0] := 'mail.example.com';
   ConfigPage.Values[1] := '127.0.0.1';
-  ConfigPage.Values[2] := 'dachny@sibgeo.net';
+  ConfigPage.Values[2] := '8081';
+  ConfigPage.Values[3] := 'admin@example.com';
+end;
+
+function GetWebPort(Param: String): String;
+var
+  P: Integer;
+begin
+  P := StrToIntDef(Trim(ConfigPage.Values[2]), 8081);
+  if (P < 1) or (P > 65535) then
+    P := 8081;
+  Result := IntToStr(P);
+end;
+
+function IsLanWebBind: Boolean;
+var
+  BindIp: String;
+begin
+  BindIp := Trim(ConfigPage.Values[1]);
+  Result := (BindIp <> '') and (BindIp <> '127.0.0.1');
 end;
 
 function GetWebUrl(Param: String): String;
@@ -88,7 +111,7 @@ begin
   BindIp := Trim(ConfigPage.Values[1]);
   if (BindIp = '') or (BindIp = '0.0.0.0') then
     BindIp := '127.0.0.1';
-  Result := 'http://' + BindIp + ':8080';
+  Result := 'http://' + BindIp + ':' + GetWebPort('');
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -103,7 +126,7 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   DataDir, DataDirSlash, CfgPath, ReloadPath, IssuePath: String;
-  Host, WebIp, Email, JsonStr, ReloadCmd, IssueCmd: String;
+  Host, WebIp, WebPort, Email, JsonStr, ReloadCmd, IssueCmd: String;
 begin
   if CurStep <> ssPostInstall then Exit;
 
@@ -111,9 +134,10 @@ begin
   DataDirSlash := DataDir;
   StringChangeEx(DataDirSlash, '\', '/', True);
 
-  Host  := Trim(ConfigPage.Values[0]);
-  WebIp := Trim(ConfigPage.Values[1]);
-  Email := Trim(ConfigPage.Values[2]);
+  Host    := Trim(ConfigPage.Values[0]);
+  WebIp   := Trim(ConfigPage.Values[1]);
+  WebPort := GetWebPort('');
+  Email   := Trim(ConfigPage.Values[3]);
   if Host = '' then Host := 'mail.example.local';
   if WebIp = '' then WebIp := '127.0.0.1';
   if Email = '' then Email := 'postmaster@' + Host;
@@ -134,7 +158,7 @@ begin
       '  },' + #13#10 +
       '  "web": {' + #13#10 +
       '    "bind_ip": "' + WebIp + '",' + #13#10 +
-      '    "port": 8080' + #13#10 +
+      '    "port": ' + WebPort + #13#10 +
       '  },' + #13#10 +
       '  "tls": {' + #13#10 +
       '    "cert_file": "",' + #13#10 +
